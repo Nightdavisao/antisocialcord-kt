@@ -8,5 +8,7 @@
             <action android:name="com.discord.socialsdk.rpc.IDiscordRpcService" />
         </intent>
         <package android:name="com.discord" />
+        <package android:name="app.revenge" />
+        <package android:name="cocobo1.pupu.app" />
     </queries>
 </manifest>
