@@ -132,6 +132,7 @@ internal open class RpcInternalClient(
 
         override fun onClose(i: Int, str: String?) {
             Log.w(TAG, "Connection closed ($i): $str")
+            listeners?.forEach { it.onClose(i, str) }
             disconnect(i)
         }
     }

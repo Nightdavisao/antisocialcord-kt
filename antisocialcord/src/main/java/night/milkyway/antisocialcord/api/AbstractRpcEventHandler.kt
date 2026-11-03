@@ -38,6 +38,15 @@ abstract class AbstractRpcEventHandler {
      * Emitted when the RPC client has successfully connected to Discord
      */
     open fun onConnected() {}
+
+    /**
+     * Emitted when Discord closes the RPC connection
+     *
+     * @param code Close code (1006 abnormal, 4000 invalid application id)
+     * @param reason Close reason, if Discord provided one
+     */
+    open fun onClose(code: Int, reason: String?) {}
+
     /**
      * Emitted when the RPC client has disconnected from Discord
      */
