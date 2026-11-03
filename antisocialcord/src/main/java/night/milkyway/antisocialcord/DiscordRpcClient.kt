@@ -1,6 +1,7 @@
 package night.milkyway.antisocialcord
 
 import android.content.Context
+import android.os.Process
 import night.milkyway.antisocialcord.api.AbstractRpcEventHandler
 import night.milkyway.antisocialcord.internal.utils.LRUCache
 import night.milkyway.antisocialcord.internal.RpcInternalClient
@@ -171,6 +172,7 @@ class DiscordRpcClient(
                 nonce = nonce,
                 event = null,
                 args = ActivityArguments(
+                    pid = Process.myPid(),
                     activity = activity
                 )
             ),

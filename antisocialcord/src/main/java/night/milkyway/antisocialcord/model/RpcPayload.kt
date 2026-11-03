@@ -36,7 +36,7 @@ data class RpcError(
 
 @Serializable
 data class ActivityArguments(
-    val pid: Int = 1,
+    val pid: Int = 0,
     val activity: Activity? = null
 )
 
