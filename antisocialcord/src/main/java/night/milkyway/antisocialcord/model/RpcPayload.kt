@@ -5,7 +5,6 @@ import kotlinx.serialization.EncodeDefault.Mode
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonClassDiscriminator
 import night.milkyway.antisocialcord.internal.utils.EnumIntSerializer
 
 @Serializable
@@ -15,7 +14,7 @@ data class RpcPayload(
     val nonce: String? = null,
     @SerialName("evt")
     val event: RpcEvent? = null,
-    val args: PayloadArguments? = null
+    val args: ActivityArguments? = null
 )
 
 @Serializable
@@ -23,19 +22,11 @@ enum class RpcEvent {
     READY
 }
 
-@OptIn(ExperimentalSerializationApi::class)
-@Serializable
-@JsonClassDiscriminator("#type")
-sealed class PayloadArguments
-
-@Serializable
-object EmptyPayload: PayloadArguments()
-
 @Serializable
 data class ActivityArguments(
     val pid: Int = 1,
     val activity: Activity
-): PayloadArguments()
+)
 
 @Serializable
 data class Activity(

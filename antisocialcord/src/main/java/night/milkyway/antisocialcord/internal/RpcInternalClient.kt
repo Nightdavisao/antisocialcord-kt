@@ -101,7 +101,7 @@ internal open class RpcInternalClient(
                 when (frame.command) {
                     RpcCommand.DISPATCH -> onDispatch(frame) // this returns a mocked user, discord doesn't return the actual user
                     RpcCommand.SET_ACTIVITY -> onSetActivity(
-                        frame.args as ActivityArguments?, frame.event, frame.nonce
+                        frame.args, frame.event, frame.nonce
                     )
                 }
             } catch (e: Exception) {
