@@ -113,6 +113,7 @@ internal open class RpcInternalClient(
         override fun onServiceDisconnected(name: ComponentName?) {
             // The binding is still alive, so keep it and let Android reconnect us.
             onDisconnected(SocialSdkConsts.CLOSE_ABNORMAL)
+            startReadyTimeout()
         }
     }
     private val callback: IDiscordRpcCallback = object : IDiscordRpcCallback.Stub() {
