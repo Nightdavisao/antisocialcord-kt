@@ -92,8 +92,8 @@ fun ComposeApp() {
                                 name = "test",
                                 activityType = ActivityType.PLAYING
                             ).let {
-                                rpcClient.setActivity(it) {
-                                    Log.d(TAG, "ComposeApp: callback was called back! wow")
+                                rpcClient.setActivity(it) { result ->
+                                    Log.d(TAG, "ComposeApp: setActivity result: $result")
                                 }
                             }
                         }

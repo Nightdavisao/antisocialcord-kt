@@ -1,6 +1,7 @@
 package night.milkyway.antisocialcord.api
 
 import night.milkyway.antisocialcord.model.ActivityArguments
+import night.milkyway.antisocialcord.model.RpcError
 import night.milkyway.antisocialcord.model.RpcEvent
 import night.milkyway.antisocialcord.model.RpcPayload
 
@@ -22,6 +23,14 @@ abstract class AbstractRpcEventHandler {
      * @param event Event type (might be null on most cases)
      */
     open fun onSetActivity(arguments: ActivityArguments?, event: RpcEvent?, nonce: String?) {}
+
+    /**
+     * Emitted when Discord rejects a request
+     *
+     * @param error Error code and message returned by Discord
+     * @param nonce Nonce of the failed request
+     */
+    open fun onSetActivityError(error: RpcError?, nonce: String?) {}
 
     /**
      * Emitted when the RPC client has successfully connected to Discord

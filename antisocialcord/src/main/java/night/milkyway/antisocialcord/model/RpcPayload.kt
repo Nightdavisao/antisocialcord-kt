@@ -11,16 +11,28 @@ import night.milkyway.antisocialcord.internal.utils.EnumIntSerializer
 data class RpcPayload(
     @SerialName("cmd")
     val command: RpcCommand,
+    @EncodeDefault(Mode.NEVER)
     val nonce: String? = null,
     @SerialName("evt")
+    @EncodeDefault(Mode.NEVER)
     val event: RpcEvent? = null,
-    val args: ActivityArguments? = null
+    @EncodeDefault(Mode.NEVER)
+    val args: ActivityArguments? = null,
+    @EncodeDefault(Mode.NEVER)
+    val data: RpcError? = null
 )
 
 @Serializable
 enum class RpcEvent {
-    READY
+    READY,
+    ERROR
 }
+
+@Serializable
+data class RpcError(
+    val code: Int? = null,
+    val message: String? = null
+)
 
 @Serializable
 data class ActivityArguments(

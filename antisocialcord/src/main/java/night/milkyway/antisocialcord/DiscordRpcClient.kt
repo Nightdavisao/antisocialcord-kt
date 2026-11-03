@@ -8,12 +8,13 @@ import night.milkyway.antisocialcord.internal.utils.SocialSdkConsts
 import night.milkyway.antisocialcord.model.Activity
 import night.milkyway.antisocialcord.model.ActivityArguments
 import night.milkyway.antisocialcord.model.RpcCommand
+import night.milkyway.antisocialcord.model.RpcError
 import night.milkyway.antisocialcord.model.RpcEvent
 import night.milkyway.antisocialcord.model.RpcPayload
 import night.milkyway.antisocialcord.model.exception.GenericSdkException
 import java.util.UUID
 
-typealias Callback = (() -> Unit)
+typealias Callback = (Result<Unit>) -> Unit
 
 /**
  * The RPC/IPC client for communicating with the Discord app.
@@ -37,11 +38,23 @@ class DiscordRpcClient(
             event: RpcEvent?,
             nonce: String?
         ) {
-            nonce?.let {
-                val cb = lruNonce.get(it)
-                lruNonce.delete(it)
-                cb?.invoke()
-            }
+            complete(nonce, Result.success(Unit))
+        }
+
+        override fun onSetActivityError(error: RpcError?, nonce: String?) {
+            complete(
+                nonce,
+                Result.failure(
+                    GenericSdkException(error?.message ?: "Failed to set activity", error?.code)
+                )
+            )
+        }
+
+        private fun complete(nonce: String?, result: Result<Unit>) {
+            nonce ?: return
+            val callback = lruNonce.get(nonce) ?: return
+            lruNonce.delete(nonce)
+            callback(result)
         }
     }
 
@@ -109,7 +122,7 @@ class DiscordRpcClient(
     /**
      * Set an activity on the user's status.
      * @param activity Discord activity (passing a null value will clear the activity)
-     * @param callback Callback for when the request has been successful
+     * @param callback Callback for when the request completes, with the error returned by Discord on failure
      * @see clearActivity
      */
     fun setActivity(activity: Activity?, callback: Callback? = null) {

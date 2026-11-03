@@ -22,6 +22,7 @@ import night.milkyway.antisocialcord.internal.utils.FrameQueue
 import night.milkyway.antisocialcord.internal.utils.SocialSdkConsts
 import night.milkyway.antisocialcord.model.ActivityArguments
 import night.milkyway.antisocialcord.model.RpcCommand
+import night.milkyway.antisocialcord.model.RpcError
 import night.milkyway.antisocialcord.model.RpcEvent
 import night.milkyway.antisocialcord.model.RpcPayload
 import night.milkyway.antisocialcord.model.exception.GenericSdkException
@@ -100,9 +101,11 @@ internal open class RpcInternalClient(
 
                 when (frame.command) {
                     RpcCommand.DISPATCH -> onDispatch(frame) // this returns a mocked user, discord doesn't return the actual user
-                    RpcCommand.SET_ACTIVITY -> onSetActivity(
-                        frame.args, frame.event, frame.nonce
-                    )
+                    RpcCommand.SET_ACTIVITY -> if (frame.event == RpcEvent.ERROR) {
+                        onSetActivityError(frame.data, frame.nonce)
+                    } else {
+                        onSetActivity(frame.args, frame.event, frame.nonce)
+                    }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "onFrame: $e")
@@ -212,6 +215,10 @@ internal open class RpcInternalClient(
 
     override fun onSetActivity(arguments: ActivityArguments?, event: RpcEvent?, nonce: String?) {
         listeners?.forEach { it.onSetActivity(arguments, event, nonce) }
+    }
+
+    override fun onSetActivityError(error: RpcError?, nonce: String?) {
+        listeners?.forEach { it.onSetActivityError(error, nonce) }
     }
 
     override fun onConnected() {

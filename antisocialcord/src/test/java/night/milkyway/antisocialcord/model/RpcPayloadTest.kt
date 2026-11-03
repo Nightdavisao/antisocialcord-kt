@@ -3,6 +3,7 @@ package night.milkyway.antisocialcord.model
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.ClassDiscriminatorMode
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,6 +62,20 @@ class RpcPayloadTest {
         )
 
         assertTrue(encoded, encoded.contains("\"args\":{\"pid\":1,\"activity\":null}"))
+    }
+
+    @Test
+    fun decodesErrorFrame() {
+        val decoded = json.decodeFromString(
+            RpcPayload.serializer(),
+            """{"cmd":"SET_ACTIVITY","evt":"ERROR","nonce":"n","data":{"code":4000,"message":"bad"}}"""
+        )
+
+        assertEquals(RpcCommand.SET_ACTIVITY, decoded.command)
+        assertEquals(RpcEvent.ERROR, decoded.event)
+        assertEquals("n", decoded.nonce)
+        assertEquals(4000, decoded.data?.code)
+        assertEquals("bad", decoded.data?.message)
     }
 
     @Test
