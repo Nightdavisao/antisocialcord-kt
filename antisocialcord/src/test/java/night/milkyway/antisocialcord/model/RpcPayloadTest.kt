@@ -22,7 +22,7 @@ class RpcPayloadTest {
             name = "Game",
             activityType = ActivityType.PLAYING,
             statusDisplayType = StatusDisplayType.DETAILS,
-            timestamps = ActivityTimestamps(start = 1, end = 2),
+            timestamps = ActivityTimestamps(start = 1_700_000_000_000, end = 1_700_000_100_000),
             assets = ActivityAssets(largeImage = "large", inviteCoverImage = "cover"),
             party = ActivityParty(id = "party", size = listOf(2, 5)),
             secrets = ActivitySecrets(join = "secret"),
@@ -42,7 +42,10 @@ class RpcPayloadTest {
         assertTrue(encoded, encoded.contains("\"pid\":7"))
         assertTrue(encoded, encoded.contains("\"type\":0"))
         assertTrue(encoded, encoded.contains("\"status_display_type\":2"))
-        assertTrue(encoded, encoded.contains("\"timestamps\":{\"start\":1,\"end\":2}"))
+        assertTrue(
+            encoded,
+            encoded.contains("\"timestamps\":{\"start\":1700000000000,\"end\":1700000100000}")
+        )
         assertTrue(encoded, encoded.contains("\"assets\":{\"large_image\":\"large\",\"invite_cover_image\":\"cover\"}"))
         assertTrue(encoded, encoded.contains("\"party\":{\"id\":\"party\",\"size\":[2,5],\"privacy\":0}"))
         assertTrue(encoded, encoded.contains("\"secrets\":{\"join\":\"secret\"}"))
@@ -62,6 +65,47 @@ class RpcPayloadTest {
         )
 
         assertTrue(encoded, encoded.contains("\"args\":{\"pid\":1,\"activity\":null}"))
+    }
+
+    @Test
+    fun normalizesSecondTimestampsToMilliseconds() {
+        val encoded = json.encodeToString(
+            RpcPayload.serializer(),
+            RpcPayload(
+                command = RpcCommand.SET_ACTIVITY,
+                args = ActivityArguments(
+                    pid = 1,
+                    activity = Activity(
+                        name = "Game",
+                        activityType = ActivityType.PLAYING,
+                        timestamps = ActivityTimestamps(start = 1_700_000_000, end = 1_700_000_100)
+                    )
+                )
+            )
+        )
+
+        assertTrue(encoded, encoded.contains("\"start\":1700000000000"))
+        assertTrue(encoded, encoded.contains("\"end\":1700000100000"))
+    }
+
+    @Test
+    fun leavesMillisecondTimestampsAlone() {
+        val encoded = json.encodeToString(
+            RpcPayload.serializer(),
+            RpcPayload(
+                command = RpcCommand.SET_ACTIVITY,
+                args = ActivityArguments(
+                    pid = 1,
+                    activity = Activity(
+                        name = "Game",
+                        activityType = ActivityType.PLAYING,
+                        timestamps = ActivityTimestamps(start = 1_700_000_000_000)
+                    )
+                )
+            )
+        )
+
+        assertTrue(encoded, encoded.contains("\"start\":1700000000000"))
     }
 
     @Test

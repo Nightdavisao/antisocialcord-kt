@@ -3,8 +3,12 @@ package night.milkyway.antisocialcord.model
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.EncodeDefault.Mode
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import night.milkyway.antisocialcord.internal.utils.EnumIntSerializer
 
 @Serializable
@@ -116,13 +120,45 @@ data class ActivityAssets(
     val inviteCoverImage: String? = null
 )
 
-@Serializable
+@Serializable(with = ActivityTimestampsSerializer::class)
 data class ActivityTimestamps(
+    val start: Long? = null,
+    val end: Long? = null
+)
+
+private const val SECONDS_THRESHOLD = 1_000_000_000_000L
+
+@Serializable
+private data class ActivityTimestampsJson(
     @EncodeDefault(Mode.NEVER)
     val start: Long? = null,
     @EncodeDefault(Mode.NEVER)
     val end: Long? = null
 )
+
+internal object ActivityTimestampsSerializer : KSerializer<ActivityTimestamps> {
+    private val delegate = ActivityTimestampsJson.serializer()
+
+    override val descriptor: SerialDescriptor = delegate.descriptor
+
+    override fun serialize(encoder: Encoder, value: ActivityTimestamps) {
+        encoder.encodeSerializableValue(
+            delegate,
+            ActivityTimestampsJson(
+                start = value.start?.toEpochMillis(),
+                end = value.end?.toEpochMillis()
+            )
+        )
+    }
+
+    override fun deserialize(decoder: Decoder): ActivityTimestamps {
+        val json = decoder.decodeSerializableValue(delegate)
+        return ActivityTimestamps(start = json.start, end = json.end)
+    }
+
+    private fun Long.toEpochMillis(): Long =
+        if (this in 1 until SECONDS_THRESHOLD) this * 1000 else this
+}
 
 /**
  * @param size current and maximum party size, as `[current, max]`
