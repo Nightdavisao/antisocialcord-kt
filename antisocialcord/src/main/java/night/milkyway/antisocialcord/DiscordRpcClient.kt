@@ -29,7 +29,7 @@ class DiscordRpcClient(
     lruNonceSize: Int = 100,
     channelCapacity: Int = 50,
     packageWhitelist: List<String> = SocialSdkConsts.DISCORD_PACKAGES
-) {
+) : AutoCloseable {
     private val lruNonce = LRUCache<Callback>(lruNonceSize)
 
     private class NonceCallbackListener(val lruNonce: LRUCache<Callback>) : AbstractRpcEventHandler() {
@@ -117,6 +117,13 @@ class DiscordRpcClient(
      */
     fun disconnect() {
         client.disconnect()
+    }
+
+    /**
+     * Disconnects and releases the internal coroutine scope. The client cannot be reused afterwards.
+     */
+    override fun close() {
+        client.close()
     }
 
     /**

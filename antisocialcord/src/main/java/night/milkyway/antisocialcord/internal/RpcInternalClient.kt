@@ -9,6 +9,7 @@ import android.os.RemoteException
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import com.discord.socialsdk.rpc.IDiscordRpcCallback
 import com.discord.socialsdk.rpc.IDiscordRpcConnection
@@ -59,6 +60,7 @@ internal open class RpcInternalClient(
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val frameQueue = FrameQueue(channelCapacity)
     private var isBound: Boolean = false
+    private var disconnecting: Boolean = false
     private var pendingApplicationId: Long? = null
     private var rpcService: IDiscordRpcService? = null
     private var rpcConnection: IDiscordRpcConnection? = null
@@ -66,28 +68,31 @@ internal open class RpcInternalClient(
 
     private val serviceConnection: ServiceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            this@RpcInternalClient.apply {
-                rpcService = IDiscordRpcService.Stub.asInterface(service)
-                val applicationId = pendingApplicationId
+            rpcService = IDiscordRpcService.Stub.asInterface(service)
+            val applicationId = pendingApplicationId ?: return
 
-                try {
-                    if (applicationId != null) {
-                        rpcConnection =
-                            rpcService?.connect(
-                                applicationId,
-                                SocialSdkConsts.RPC_VERSION,
-                                callback
-                            )
-                        onConnected()
-                    }
-                } catch (e: RemoteException) {
-                    Log.e(TAG, "Failed to connect to Discord: $e")
-                    this.disconnect()
+            try {
+                val connection = rpcService?.connect(
+                    applicationId,
+                    SocialSdkConsts.RPC_VERSION,
+                    callback
+                )
+                if (connection == null) {
+                    Log.e(TAG, "Discord rejected the RPC handshake")
+                    disconnect(SocialSdkConsts.CLOSE_ABNORMAL)
+                    return
                 }
+
+                rpcConnection = connection
+                onConnected()
+            } catch (e: RemoteException) {
+                Log.e(TAG, "Failed to connect to Discord: $e")
+                disconnect(SocialSdkConsts.CLOSE_ABNORMAL)
             }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            // The binding is still alive, so keep it and let Android reconnect us.
             onDisconnected(SocialSdkConsts.CLOSE_ABNORMAL)
         }
     }
@@ -121,46 +126,78 @@ internal open class RpcInternalClient(
     fun isDiscordInstalled(): Boolean = resolveServiceIntent() != null
 
     fun connect(applicationId: Long) {
-        pendingApplicationId = applicationId
-        val serviceResolution = resolveServiceIntent() ?: throw GenericSdkException(
-            "Either the Discord app is not installed, or you forgot to add the intent-filter to AndroidManifest.xml",
-            SocialSdkConsts.INVALID_CLIENT_ID
-        )
+        if (isBound) {
+            pendingApplicationId = applicationId
+            return
+        }
 
-        isBound =
-            context.bindService(serviceResolution, this@RpcInternalClient.serviceConnection, 1)
+        pendingApplicationId = applicationId
+        val serviceResolution = resolveServiceIntent() ?: run {
+            pendingApplicationId = null
+            throw GenericSdkException(
+                "Either the Discord app is not installed, or you forgot to add the intent-filter to AndroidManifest.xml",
+                SocialSdkConsts.INVALID_CLIENT_ID
+            )
+        }
+
+        isBound = try {
+            context.bindService(
+                serviceResolution,
+                this@RpcInternalClient.serviceConnection,
+                Context.BIND_AUTO_CREATE
+            )
+        } catch (e: SecurityException) {
+            Log.e(TAG, "bindService denied: $e")
+            pendingApplicationId = null
+            throw GenericSdkException(
+                "bindService was denied: ${e.message}",
+                SocialSdkConsts.CLOSE_ABNORMAL
+            )
+        }
+
         if (!isBound) {
+            pendingApplicationId = null
             throw GenericSdkException(
                 "isBound returned false (when trying to bind the application context to the service)",
                 SocialSdkConsts.CLOSE_ABNORMAL
             )
         }
-
-        connectionState = RpcStateConnection.Connected
     }
 
     fun disconnect() = disconnect(null)
 
     private fun disconnect(code: Int?) {
-        if (connectionState == RpcStateConnection.Disconnected && !isBound) return
+        if (disconnecting) return
+        if (!isBound && rpcConnection == null && pendingApplicationId == null) return
 
-        val connection = rpcConnection
+        disconnecting = true
         try {
-            connection?.disconnect()
-        } catch (e: RemoteException) {
-            Log.e(TAG, "Failed to disconnect from Discord: $e")
-        }
-
-        if (isBound) {
+            val connection = rpcConnection
             try {
-                context.unbindService(serviceConnection)
-            } catch (e: IllegalArgumentException) {
-                Log.w(TAG, "Service connection was already unbound: $e")
+                connection?.disconnect()
+            } catch (e: RemoteException) {
+                Log.e(TAG, "Failed to disconnect from Discord: $e")
             }
-        }
 
-        pendingApplicationId = null
-        onDisconnected(code)
+            if (isBound) {
+                try {
+                    context.unbindService(serviceConnection)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "Service connection was already unbound: $e")
+                }
+                isBound = false
+            }
+
+            pendingApplicationId = null
+            onDisconnected(code)
+        } finally {
+            disconnecting = false
+        }
+    }
+
+    fun close() {
+        disconnect()
+        scope.cancel()
     }
 
     private fun sendFrame(frame: String): Boolean {
@@ -232,7 +269,6 @@ internal open class RpcInternalClient(
         rpcService = null
         rpcConnection = null
         readyFlag = false
-        isBound = false
         connectionState = RpcStateConnection.Disconnected
         listeners?.forEach { it.onDisconnected(code) }
     }
