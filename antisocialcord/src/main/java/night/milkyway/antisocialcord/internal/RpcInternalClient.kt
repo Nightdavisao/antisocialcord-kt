@@ -9,7 +9,9 @@ import android.os.RemoteException
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.discord.socialsdk.rpc.IDiscordRpcCallback
 import com.discord.socialsdk.rpc.IDiscordRpcConnection
@@ -64,6 +66,9 @@ internal open class RpcInternalClient(
     private val frameQueue = FrameQueue(channelCapacity)
 
     @Volatile
+    private var readyTimeoutJob: Job? = null
+
+    @Volatile
     private var isBound: Boolean = false
 
     @Volatile
@@ -84,6 +89,7 @@ internal open class RpcInternalClient(
             rpcService = IDiscordRpcService.Stub.asInterface(service)
             val applicationId = pendingApplicationId ?: return
 
+            startReadyTimeout()
             try {
                 val connection = rpcService?.connect(
                     applicationId,
@@ -176,6 +182,24 @@ internal open class RpcInternalClient(
                 SocialSdkConsts.CLOSE_ABNORMAL
             )
         }
+
+        startReadyTimeout()
+    }
+
+    private fun startReadyTimeout() {
+        readyTimeoutJob?.cancel()
+        readyTimeoutJob = scope.launch {
+            delay(SocialSdkConsts.RPC_READY_TIMEOUT_MS)
+            if (!readyFlag) {
+                Log.w(TAG, "Timed out waiting for the RPC connection to become ready")
+                disconnect(SocialSdkConsts.CLOSE_ABNORMAL)
+            }
+        }
+    }
+
+    private fun cancelReadyTimeout() {
+        readyTimeoutJob?.cancel()
+        readyTimeoutJob = null
     }
 
     fun disconnect() = disconnect(null)
@@ -258,6 +282,7 @@ internal open class RpcInternalClient(
 
     override fun onReady(payload: RpcPayload) {
         readyFlag = true
+        cancelReadyTimeout()
         listeners?.forEach { it.onReady(payload) }
 
         scope.launch { frameQueue.drain(::sendFrame) }
@@ -285,6 +310,7 @@ internal open class RpcInternalClient(
     }
 
     override fun onDisconnected(code: Int?) {
+        cancelReadyTimeout()
         rpcService = null
         rpcConnection = null
         readyFlag = false
