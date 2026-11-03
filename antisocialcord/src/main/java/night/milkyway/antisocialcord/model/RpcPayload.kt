@@ -32,7 +32,7 @@ data class ActivityArguments(
 data class Activity(
     @SerialName("application_id")
     @EncodeDefault(Mode.NEVER)
-    val applicationId: String? = null,
+    val applicationId: Long? = null,
     val name: String,
     @EncodeDefault(Mode.NEVER)
     val state: String? = null,
@@ -55,7 +55,19 @@ data class Activity(
     @EncodeDefault(Mode.NEVER)
     val timestamps: ActivityTimestamps? = null,
     @EncodeDefault(Mode.NEVER)
-    val assets: ActivityAssets? = null
+    val assets: ActivityAssets? = null,
+    @EncodeDefault(Mode.NEVER)
+    val party: ActivityParty? = null,
+    @EncodeDefault(Mode.NEVER)
+    val secrets: ActivitySecrets? = null,
+    @EncodeDefault(Mode.NEVER)
+    @SerialName("parent_application_id")
+    val parentApplicationId: Long? = null,
+    @EncodeDefault(Mode.NEVER)
+    @SerialName("supported_platforms")
+    val supportedPlatforms: List<ActivityGamePlatforms>? = null,
+    @EncodeDefault(Mode.NEVER)
+    val buttons: List<ActivityButton>? = null
 )
 
 internal class StatusDisplayTypeSerializer : EnumIntSerializer<StatusDisplayType>(StatusDisplayType.entries)
@@ -70,23 +82,59 @@ enum class StatusDisplayType(val value: Int) {
 @Serializable
 data class ActivityAssets(
     @SerialName("large_image")
-    val largeImage: String?,
+    @EncodeDefault(Mode.NEVER)
+    val largeImage: String? = null,
     @SerialName("large_text")
-    val largeText: String?,
+    @EncodeDefault(Mode.NEVER)
+    val largeText: String? = null,
     @SerialName("large_url")
-    val largeUrl: String?,
+    @EncodeDefault(Mode.NEVER)
+    val largeUrl: String? = null,
     @SerialName("small_image")
-    val smallImage: String?,
+    @EncodeDefault(Mode.NEVER)
+    val smallImage: String? = null,
     @SerialName("small_text")
-    val smallText: String?,
+    @EncodeDefault(Mode.NEVER)
+    val smallText: String? = null,
     @SerialName("small_url")
-    val smallUrl: String?
+    @EncodeDefault(Mode.NEVER)
+    val smallUrl: String? = null,
+    @SerialName("invite_cover_image")
+    @EncodeDefault(Mode.NEVER)
+    val inviteCoverImage: String? = null
 )
 
 @Serializable
 data class ActivityTimestamps(
-    val start: Long,
-    val end: Long
+    @EncodeDefault(Mode.NEVER)
+    val start: Long? = null,
+    @EncodeDefault(Mode.NEVER)
+    val end: Long? = null
+)
+
+/**
+ * @param size current and maximum party size, as `[current, max]`
+ */
+@Serializable
+data class ActivityParty(
+    val id: String,
+    val size: List<Int>,
+    val privacy: ActivityPartyPrivacy = ActivityPartyPrivacy.PRIVATE
+) {
+    init {
+        require(size.size == 2) { "party size must be [current, max]" }
+    }
+}
+
+@Serializable
+data class ActivitySecrets(
+    val join: String
+)
+
+@Serializable
+data class ActivityButton(
+    val label: String,
+    val url: String
 )
 
 internal class ActivityTypeSerializer : EnumIntSerializer<ActivityType>(ActivityType.entries)
@@ -104,18 +152,31 @@ enum class ActivityType(val value: Int) {
 
 }
 
-internal class ActivityGamePlatformsSerializer : EnumIntSerializer<ActivityGamePlatforms>(ActivityGamePlatforms.entries)
+internal class ActivityPartyPrivacySerializer : EnumIntSerializer<ActivityPartyPrivacy>(ActivityPartyPrivacy.entries)
 
+@Serializable(with = ActivityPartyPrivacySerializer::class)
+enum class ActivityPartyPrivacy(val value: Int) {
+    PRIVATE(0),
+    PUBLIC(1)
+}
 
-@Serializable(with = ActivityGamePlatformsSerializer::class)
+@Serializable
 enum class ActivityGamePlatforms(val value: Byte) {
+    @SerialName("desktop")
     DESKTOP(0x1),
+    @SerialName("xbox")
     XBOX(0X2),
+    @SerialName("samsung")
     SAMSUNG(0X4),
+    @SerialName("ios")
     IOS(0x8),
+    @SerialName("android")
     ANDROID(0x10),
+    @SerialName("embedded")
     EMBEDDED(0x20),
+    @SerialName("ps4")
     PS4(0x40),
+    @SerialName("ps5")
     PS5(0x80.toByte())
 }
 
