@@ -208,6 +208,8 @@ internal open class RpcInternalClient(
     }
 
     override fun onDispatch(payload: RpcPayload) {
+        listeners?.forEach { it.onDispatch(payload) }
+
         if (payload.event == RpcEvent.READY) {
             onReady(payload)
         }
