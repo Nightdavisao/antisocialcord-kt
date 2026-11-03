@@ -128,11 +128,9 @@ class DiscordRpcClient(
                 command = RpcCommand.SET_ACTIVITY,
                 nonce = nonce,
                 event = null,
-                args = activity?.let {
-                    ActivityArguments(
-                        activity = it
-                    )
-                }
+                args = ActivityArguments(
+                    activity = activity
+                )
             )
         )
     }

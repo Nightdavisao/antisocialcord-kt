@@ -51,6 +51,19 @@ class RpcPayloadTest {
     }
 
     @Test
+    fun encodesNullActivityWhenClearing() {
+        val encoded = json.encodeToString(
+            RpcPayload.serializer(),
+            RpcPayload(
+                command = RpcCommand.SET_ACTIVITY,
+                args = ActivityArguments(pid = 1, activity = null)
+            )
+        )
+
+        assertTrue(encoded, encoded.contains("\"args\":{\"pid\":1,\"activity\":null}"))
+    }
+
+    @Test
     fun omitsUnsetActivityFields() {
         val encoded = json.encodeToString(
             RpcPayload.serializer(),

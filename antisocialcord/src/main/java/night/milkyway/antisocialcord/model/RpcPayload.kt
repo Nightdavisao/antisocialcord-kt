@@ -25,7 +25,7 @@ enum class RpcEvent {
 @Serializable
 data class ActivityArguments(
     val pid: Int = 1,
-    val activity: Activity
+    val activity: Activity? = null
 )
 
 @Serializable
