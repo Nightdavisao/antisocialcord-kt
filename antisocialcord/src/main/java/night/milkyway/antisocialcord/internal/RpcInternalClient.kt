@@ -188,8 +188,10 @@ internal open class RpcInternalClient(
                 isBound = false
             }
 
+            val droppedFrames = frameQueue.clear()
             pendingApplicationId = null
             onDisconnected(code)
+            droppedFrames.forEach { it.onDropped?.invoke() }
         } finally {
             disconnecting = false
         }
@@ -211,16 +213,19 @@ internal open class RpcInternalClient(
         }
     }
 
-    fun sendSerializedFrame(framePayload: RpcPayload) {
+    fun sendSerializedFrame(framePayload: RpcPayload, onDropped: (() -> Unit)? = null) {
         val frame = try {
             json.encodeToString(framePayload)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to serialize frame: $e")
+            onDropped?.invoke()
             return
         }
 
-        if (frameQueue.add(frame)) {
+        val dropped = frameQueue.add(FrameQueue.Entry(frame, onDropped))
+        if (dropped != null) {
             Log.w(TAG, "Frame queue is full, dropped the oldest frame")
+            dropped.onDropped?.invoke()
         }
         scope.launch { frameQueue.drain(::sendFrame) }
     }

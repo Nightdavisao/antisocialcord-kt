@@ -143,6 +143,22 @@ class DiscordRpcClient(
             lruNonce.put(nonce, callback)
         }
 
+        val onDropped = if (nonce != null && callback != null) {
+            {
+                lruNonce.delete(nonce)
+                callback(
+                    Result.failure(
+                        GenericSdkException(
+                            "Activity frame was dropped",
+                            SocialSdkConsts.CLOSE_ABNORMAL
+                        )
+                    )
+                )
+            }
+        } else {
+            null
+        }
+
         client.sendSerializedFrame(
             RpcPayload(
                 command = RpcCommand.SET_ACTIVITY,
@@ -151,7 +167,8 @@ class DiscordRpcClient(
                 args = ActivityArguments(
                     activity = activity
                 )
-            )
+            ),
+            onDropped = onDropped
         )
     }
 
