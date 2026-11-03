@@ -61,7 +61,12 @@ class DiscordRpcClient(
 
     private val listeners = CopyOnWriteArrayList<AbstractRpcEventHandler>()
 
-    private val client = RpcInternalClient(context, listeners, packageWhitelist, channelCapacity = channelCapacity)
+    private val client = RpcInternalClient(
+        context.applicationContext ?: context,
+        listeners,
+        packageWhitelist,
+        channelCapacity = channelCapacity
+    )
 
     init {
         this.addListener(NonceCallbackListener(lruNonce))
