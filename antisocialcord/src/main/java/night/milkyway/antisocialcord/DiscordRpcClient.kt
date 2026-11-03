@@ -13,6 +13,7 @@ import night.milkyway.antisocialcord.model.RpcEvent
 import night.milkyway.antisocialcord.model.RpcPayload
 import night.milkyway.antisocialcord.model.exception.GenericSdkException
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 
 typealias Callback = (Result<Unit>) -> Unit
 
@@ -58,7 +59,7 @@ class DiscordRpcClient(
         }
     }
 
-    private val listeners = mutableListOf<AbstractRpcEventHandler>()
+    private val listeners = CopyOnWriteArrayList<AbstractRpcEventHandler>()
 
     private val client = RpcInternalClient(context, listeners, packageWhitelist, channelCapacity = channelCapacity)
 

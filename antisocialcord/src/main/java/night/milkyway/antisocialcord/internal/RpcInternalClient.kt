@@ -50,7 +50,10 @@ internal open class RpcInternalClient(
         }
     }
 
+    @Volatile
     private var connectionState: RpcStateConnection = RpcStateConnection.Disconnected
+
+    @Volatile
     private var readyFlag: Boolean = false
     val isConnectionReady: Boolean
         get() {
@@ -59,10 +62,20 @@ internal open class RpcInternalClient(
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val frameQueue = FrameQueue(channelCapacity)
+
+    @Volatile
     private var isBound: Boolean = false
+
+    @Volatile
     private var disconnecting: Boolean = false
+
+    @Volatile
     private var pendingApplicationId: Long? = null
+
+    @Volatile
     private var rpcService: IDiscordRpcService? = null
+
+    @Volatile
     private var rpcConnection: IDiscordRpcConnection? = null
 
 

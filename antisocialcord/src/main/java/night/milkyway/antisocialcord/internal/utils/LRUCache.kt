@@ -7,27 +7,28 @@ internal class LRUCache<T>(val maxSize: Int) {
         }
     }
 
+    @Synchronized
     fun put(key: String, value: T) {
         internalCache[key] = value
     }
 
+    @Synchronized
     fun delete(key: String): Boolean {
         return internalCache.remove(key) != null
     }
 
+    @Synchronized
     fun reset() {
         internalCache.clear()
     }
-    
+
+    @Synchronized
     fun get(key: String): T? {
         return internalCache[key]
     }
 
-
+    @Synchronized
     fun size(): Long {
-        return synchronized(this) {
-            val snapshot = LinkedHashMap(internalCache)
-            snapshot.size.toLong()
-        }
+        return internalCache.size.toLong()
     }
 }

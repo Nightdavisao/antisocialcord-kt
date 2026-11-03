@@ -6,7 +6,9 @@ import night.milkyway.antisocialcord.model.RpcEvent
 import night.milkyway.antisocialcord.model.RpcPayload
 
 /**
- * Abstract RPC event handler. Should be implemented by event consumers
+ * Abstract RPC event handler. Should be implemented by event consumers.
+ *
+ * Callbacks can be invoked from a binder thread, so switch to the main thread before touching UI.
  */
 abstract class AbstractRpcEventHandler {
     /**
