@@ -60,6 +60,11 @@ class DiscordRpcClient(
         get() = client.isConnectionReady
 
     /**
+     * Whether a supported Discord client is installed on the device
+     */
+    fun isDiscordInstalled(): Boolean = client.isDiscordInstalled()
+
+    /**
      * Adds a listener to the listeners list
      * @param listener Listener handler
      */

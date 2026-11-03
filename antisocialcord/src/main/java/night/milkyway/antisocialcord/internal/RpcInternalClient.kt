@@ -14,11 +14,11 @@ import com.discord.socialsdk.rpc.IDiscordRpcCallback
 import com.discord.socialsdk.rpc.IDiscordRpcConnection
 import com.discord.socialsdk.rpc.IDiscordRpcService
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.ClassDiscriminatorMode
 import kotlinx.serialization.json.Json
 import night.milkyway.antisocialcord.api.AbstractRpcEventHandler
+import night.milkyway.antisocialcord.internal.utils.FrameQueue
 import night.milkyway.antisocialcord.internal.utils.SocialSdkConsts
 import night.milkyway.antisocialcord.model.ActivityArguments
 import night.milkyway.antisocialcord.model.RpcCommand
@@ -48,7 +48,7 @@ internal open class RpcInternalClient(
         }
     }
 
-    private var connectionState: RpcStateConnection = RpcStateConnection.Connected
+    private var connectionState: RpcStateConnection = RpcStateConnection.Disconnected
     private var readyFlag: Boolean = false
     val isConnectionReady: Boolean
         get() {
@@ -56,7 +56,7 @@ internal open class RpcInternalClient(
         }
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val channel = Channel<RpcPayload>(channelCapacity)
+    private val frameQueue = FrameQueue(channelCapacity)
     private var isBound: Boolean = false
     private var pendingApplicationId: Long? = null
     private var rpcService: IDiscordRpcService? = null
@@ -79,7 +79,8 @@ internal open class RpcInternalClient(
                             )
                         onConnected()
                     }
-                } catch(_: RemoteException) {
+                } catch (e: RemoteException) {
+                    Log.e(TAG, "Failed to connect to Discord: $e")
                     this.disconnect()
                 }
             }
@@ -109,9 +110,12 @@ internal open class RpcInternalClient(
         }
 
         override fun onClose(i: Int, str: String?) {
-            disconnect()
+            Log.w(TAG, "Connection closed ($i): $str")
+            disconnect(i)
         }
     }
+
+    fun isDiscordInstalled(): Boolean = resolveServiceIntent() != null
 
     fun connect(applicationId: Long) {
         pendingApplicationId = applicationId
@@ -132,34 +136,53 @@ internal open class RpcInternalClient(
         connectionState = RpcStateConnection.Connected
     }
 
-    fun disconnect() {
-        onDisconnected()
+    fun disconnect() = disconnect(null)
+
+    private fun disconnect(code: Int?) {
+        if (connectionState == RpcStateConnection.Disconnected && !isBound) return
+
+        val connection = rpcConnection
         try {
-            pendingApplicationId = null
-            rpcConnection?.disconnect()
-            context.unbindService(serviceConnection)
-        } catch (_: RemoteException) {
-            // noop
+            connection?.disconnect()
+        } catch (e: RemoteException) {
+            Log.e(TAG, "Failed to disconnect from Discord: $e")
         }
-        connectionState = RpcStateConnection.Disconnected
+
+        if (isBound) {
+            try {
+                context.unbindService(serviceConnection)
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Service connection was already unbound: $e")
+            }
+        }
+
+        pendingApplicationId = null
+        onDisconnected(code)
     }
 
-    private fun sendFrame(str: String) = scope.launch {
-        if (!isConnectionReady) return@launch
-        rpcConnection?.sendFrame(str)
+    private fun sendFrame(frame: String): Boolean {
+        if (!isConnectionReady) return false
+        return try {
+            rpcConnection?.sendFrame(frame)
+            true
+        } catch (e: RemoteException) {
+            Log.e(TAG, "Failed to send frame: $e")
+            false
+        }
     }
 
     fun sendSerializedFrame(framePayload: RpcPayload) {
-        try {
-            val frame = json.encodeToString(framePayload)
-            this.sendFrame(frame)
-        } catch (_: Exception) {
-            if (connectionState != RpcStateConnection.Connected) return
-
-            scope.launch {
-                channel.send(framePayload)
-            }
+        val frame = try {
+            json.encodeToString(framePayload)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to serialize frame: $e")
+            return
         }
+
+        if (frameQueue.add(frame)) {
+            Log.w(TAG, "Frame queue is full, dropped the oldest frame")
+        }
+        scope.launch { frameQueue.drain(::sendFrame) }
     }
 
     private fun resolveServiceIntent(): Intent? {
@@ -178,15 +201,7 @@ internal open class RpcInternalClient(
         readyFlag = true
         listeners?.forEach { it.onReady(payload) }
 
-        // i don't know about rate limits
-        scope.launch {
-            var receivedFrame = channel.tryReceive().getOrNull()
-
-            while (receivedFrame != null) {
-                sendSerializedFrame(receivedFrame)
-                receivedFrame = channel.tryReceive().getOrNull()
-            }
-        }
+        scope.launch { frameQueue.drain(::sendFrame) }
     }
 
     override fun onDispatch(payload: RpcPayload) {
@@ -208,8 +223,9 @@ internal open class RpcInternalClient(
         rpcService = null
         rpcConnection = null
         readyFlag = false
+        isBound = false
         connectionState = RpcStateConnection.Disconnected
-        listeners?.forEach { it.onDisconnected() }
+        listeners?.forEach { it.onDisconnected(code) }
     }
 }
 
